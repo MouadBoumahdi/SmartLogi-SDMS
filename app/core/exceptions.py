@@ -1,0 +1,48 @@
+import logging
+
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
+
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# 1. Custom exceptions (raised by the services)
+# ---------------------------------------------------------------------------
+class AppException(Exception):
+    """Parent of every error of the application."""
+
+    status_code: int = status.HTTP_400_BAD_REQUEST
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class NotFoundException(AppException):
+    """The requested element does not exist -> 404."""
+
+    status_code = status.HTTP_404_NOT_FOUND
+
+    def __init__(self, resource: str, resource_id: int) -> None:
+        super().__init__(f"{resource} avec l'id {resource_id} introuvable.")
+
+
+class BusinessRuleException(AppException):
+    """A business rule of the brief is not respected -> 409."""
+
+    status_code = status.HTTP_409_CONFLICT
+
+
+# ---------------------------------------------------------------------------
+# 2. Global handler (turns an exception into an HTTP response)
+# ---------------------------------------------------------------------------
+async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
+    """Called automatically by FastAPI when an AppException is raised."""
+    logger.warning("%s %s -> %s: %s", request.method, request.url.path, exc.status_code, exc.message)
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    """Attach the global handlers to the application (called in main.py)."""
+    app.add_exception_handler(AppException, app_exception_handler)
