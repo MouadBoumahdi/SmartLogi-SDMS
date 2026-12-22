@@ -83,6 +83,13 @@ class ColisRepository:
         entries = list(self.db.scalars(query).all())
         return entries, total
 
+    def count_en_cours_by_livreur(self, livreur_id: int) -> int:
+        """Count the parcels assigned to a driver that are not delivered yet."""
+        query = select(func.count()).where(
+            Colis.id_livreur == livreur_id, Colis.statut != StatutColis.LIVRE
+        )
+        return self.db.scalar(query) or 0
+
     def save(self, colis: Colis) -> Colis:
         """Insert or update a parcel (and its new history entries), then reload it."""
         self.db.add(colis)

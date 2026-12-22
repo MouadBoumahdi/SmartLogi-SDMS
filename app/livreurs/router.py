@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.colis.repository import ColisRepository
 from app.core.database import get_db
 from app.core.pagination import Page, PaginationParams, pagination_params
 from app.livreurs.repository import LivreurRepository
@@ -13,7 +14,7 @@ router = APIRouter(prefix="/livreurs", tags=["Livreurs"])
 
 def get_livreur_service(db: Session = Depends(get_db)) -> LivreurService:
     """Build the service with its repositories (dependency injection)."""
-    return LivreurService(LivreurRepository(db), ZoneRepository(db))
+    return LivreurService(LivreurRepository(db), ZoneRepository(db), ColisRepository(db))
 
 
 @router.post("", response_model=LivreurResponse, status_code=status.HTTP_201_CREATED)

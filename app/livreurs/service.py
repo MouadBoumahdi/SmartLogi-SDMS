@@ -1,6 +1,7 @@
 import logging
 
-from app.core.exceptions import NotFoundException
+from app.colis.repository import ColisRepository
+from app.core.exceptions import BusinessRuleException, NotFoundException
 from app.core.pagination import Page, PaginationParams
 from app.livreurs import mapper
 from app.livreurs.models import Livreur
@@ -14,9 +15,15 @@ logger = logging.getLogger(__name__)
 class LivreurService:
     """Business logic for delivery drivers."""
 
-    def __init__(self, repository: LivreurRepository, zone_repository: ZoneRepository) -> None:
+    def __init__(
+        self,
+        repository: LivreurRepository,
+        zone_repository: ZoneRepository,
+        colis_repository: ColisRepository,
+    ) -> None:
         self.repository = repository
         self.zone_repository = zone_repository
+        self.colis_repository = colis_repository
 
     def get_livreur_or_404(self, livreur_id: int) -> Livreur:
         """Return the driver, or raise a 404 error if it does not exist."""
@@ -57,8 +64,15 @@ class LivreurService:
     def update(self, livreur_id: int, data: LivreurUpdate) -> LivreurResponse:
         """Modify a driver (only the fields sent)."""
         livreur = self.get_livreur_or_404(livreur_id)
-        if data.id_zone is not None:
+        if data.id_zone is not None and data.id_zone != livreur.id_zone:
             self.ensure_zone_exists(data.id_zone)
+            # Rule: a parcel must be assigned to a driver of its zone.
+            en_cours = self.colis_repository.count_en_cours_by_livreur(livreur.id)
+            if en_cours > 0:
+                raise BusinessRuleException(
+                    f"Le livreur {livreur.id} a encore {en_cours} colis non livré(s) "
+                    f"dans sa zone : impossible de changer de zone."
+                )
         livreur = mapper.apply_update(livreur, data)
         livreur = self.repository.save(livreur)
         logger.info("Livreur %s updated", livreur.id)

@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,19 @@ async def app_exception_handler(request: Request, exc: AppException) -> JSONResp
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
 
 
+async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:
+    """Called when PostgreSQL refuses an operation that would break a link between tables.
+
+    Example: deleting a zone that still has drivers or parcels -> 409 instead of 500.
+    """
+    logger.warning("%s %s -> 409: integrity error (%s)", request.method, request.url.path, exc.orig)
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content={"detail": "Opération impossible : cet élément est lié à d'autres données."},
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Attach the global handlers to the application (called in main.py)."""
     app.add_exception_handler(AppException, app_exception_handler)
+    app.add_exception_handler(IntegrityError, integrity_error_handler)
