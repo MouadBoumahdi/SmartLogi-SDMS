@@ -35,6 +35,12 @@ class BusinessRuleException(AppException):
     status_code = status.HTTP_409_CONFLICT
 
 
+class ServiceUnavailableException(AppException):
+    """An external service (the LLM) does not answer -> 503."""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+
+
 # ---------------------------------------------------------------------------
 # 2. Global handler (turns an exception into an HTTP response)
 # ---------------------------------------------------------------------------

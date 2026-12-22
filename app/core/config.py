@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     # --- Chatbot (LLM) ---
     LLM_API_URL: str
     LLM_API_KEY: SecretStr
+    LLM_MODEL: str
     LLM_TIMEOUT_SECONDS: float = 30.0
 
     @property
