@@ -9,7 +9,9 @@ from app.core.database import Base
 
 # Import every module's models so that their tables are registered in Base.metadata.
 import app.clients.models  # noqa: F401
+import app.colis.models  # noqa: F401
 import app.destinataires.models  # noqa: F401
+import app.livreurs.models  # noqa: F401
 import app.zones.models  # noqa: F401
 
 # Alembic Config object (gives access to the values of alembic.ini).

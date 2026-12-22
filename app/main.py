@@ -3,9 +3,12 @@ import logging
 from fastapi import FastAPI
 
 from app.clients.router import router as clients_router
+from app.colis.router import client_colis_router, livreur_colis_router, suivi_router
+from app.colis.router import router as colis_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.destinataires.router import router as destinataires_router
+from app.livreurs.router import router as livreurs_router
 from app.zones.router import router as zones_router
 
 settings = get_settings()
@@ -32,5 +35,10 @@ register_exception_handlers(app)
 app.include_router(zones_router)
 app.include_router(clients_router)
 app.include_router(destinataires_router)
+app.include_router(livreurs_router)
+app.include_router(colis_router)
+app.include_router(livreur_colis_router)
+app.include_router(client_colis_router)
+app.include_router(suivi_router)
 
 logger.info("Application started (environment: %s)", settings.APP_ENV)
