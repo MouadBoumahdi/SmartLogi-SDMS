@@ -3,6 +3,8 @@ import logging
 from fastapi import FastAPI
 
 from app.core.config import get_settings
+from app.core.exceptions import register_exception_handlers
+from app.zones.router import router as zones_router
 
 settings = get_settings()
 
@@ -20,5 +22,11 @@ app = FastAPI(
     description="API REST de gestion des livraisons de colis pour SmartLogi.",
     version="1.0.0",
 )
+
+# Global error handlers (404, 409... -> clean JSON responses).
+register_exception_handlers(app)
+
+# Modules (each one brings its own routes).
+app.include_router(zones_router)
 
 logger.info("Application started (environment: %s)", settings.APP_ENV)
