@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from app.clients.router import router as clients_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
+from app.destinataires.router import router as destinataires_router
 from app.zones.router import router as zones_router
 
 settings = get_settings()
@@ -30,5 +31,6 @@ register_exception_handlers(app)
 # Modules (each one brings its own routes).
 app.include_router(zones_router)
 app.include_router(clients_router)
+app.include_router(destinataires_router)
 
 logger.info("Application started (environment: %s)", settings.APP_ENV)
