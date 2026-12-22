@@ -1,0 +1,50 @@
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.pagination import Page, PaginationParams, pagination_params
+from app.zones.repository import ZoneRepository
+from app.zones.schemas import ZoneCreate, ZoneResponse, ZoneUpdate
+from app.zones.service import ZoneService
+
+router = APIRouter(prefix="/zones", tags=["Zones"])
+
+
+def get_zone_service(db: Session = Depends(get_db)) -> ZoneService:
+    """Build the service with its repository (dependency injection)."""
+    return ZoneService(ZoneRepository(db))
+
+
+@router.post("", response_model=ZoneResponse, status_code=status.HTTP_201_CREATED)
+def create_zone(data: ZoneCreate, service: ZoneService = Depends(get_zone_service)):
+    """Ajouter une zone de livraison."""
+    return service.create(data)
+
+
+@router.get("", response_model=Page[ZoneResponse])
+def list_zones(
+    params: PaginationParams = Depends(pagination_params),
+    service: ZoneService = Depends(get_zone_service),
+):
+    """Lister les zones (paginé)."""
+    return service.list_page(params)
+
+
+@router.get("/{zone_id}", response_model=ZoneResponse)
+def get_zone(zone_id: int, service: ZoneService = Depends(get_zone_service)):
+    """Consulter une zone."""
+    return service.get(zone_id)
+
+
+@router.patch("/{zone_id}", response_model=ZoneResponse)
+def update_zone(
+    zone_id: int, data: ZoneUpdate, service: ZoneService = Depends(get_zone_service)
+):
+    """Modifier une zone."""
+    return service.update(zone_id, data)
+
+
+@router.delete("/{zone_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_zone(zone_id: int, service: ZoneService = Depends(get_zone_service)) -> None:
+    """Supprimer une zone."""
+    service.delete(zone_id)
