@@ -30,6 +30,28 @@ le statut d'un colis, dis au client de faire le suivi lui-même avec son numéro
 - N'ajoute jamais d'étape, de condition ou d'exception à ce qui est écrit ci-dessus.
 - N'invente jamais de prix, de délais ou d'informations : si tu ne sais pas, dis-le."""
 
+# ← NOUVEAU (ajout 1) : exemples de bonnes réponses, envoyés avant la vraie question.
+# Un petit modèle imite mieux des exemples qu'il ne suit des règles écrites.
+FEW_SHOT_EXAMPLES = [
+    {"role": "user", "content": "Où en est mon colis ?"},
+    {
+        "role": "assistant",
+        "content": "Je ne peux pas consulter les colis. Utilisez le suivi SmartLogi avec "
+        "votre numéro de suivi : vous verrez le statut et l'historique de votre colis.",
+    },
+    {"role": "user", "content": "Combien coûte un envoi ?"},
+    {
+        "role": "assistant",
+        "content": "Je ne dispose pas d'informations sur les prix. Je peux vous expliquer "
+        "le fonctionnement de la livraison SmartLogi.",
+    },
+    {"role": "user", "content": "Qui a gagné le match hier ?"},
+    {
+        "role": "assistant",
+        "content": "Je réponds uniquement aux questions sur les livraisons SmartLogi.",
+    },
+]
+
 
 class ChatbotService:
     """Business logic of the chatbot: builds the conversation and asks the LLM."""
@@ -41,6 +63,7 @@ class ChatbotService:
         """Answer one question of a user."""
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
+            *FEW_SHOT_EXAMPLES,  # ← NOUVEAU (ajout 2) : les exemples, entre les règles et la question
             {"role": "user", "content": data.question},
         ]
         logger.info("Chatbot question received (%s characters)", len(data.question))
