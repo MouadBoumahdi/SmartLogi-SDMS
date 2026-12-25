@@ -16,11 +16,12 @@ class LLMClient:
         self.api_key = settings.LLM_API_KEY
         self.model = settings.LLM_MODEL
         self.timeout = settings.LLM_TIMEOUT_SECONDS
-
+        self.temperature = settings.LLM_TEMPERATURE 
+        
     def ask(self, messages: list[dict[str, str]]) -> str:
         """Send the conversation to the LLM and return the text of its answer."""
         headers = {"Authorization": f"Bearer {self.api_key.get_secret_value()}"}
-        payload = {"model": self.model, "messages": messages}
+        payload = {"model": self.model, "messages": messages, "temperature": self.temperature,}
 
         try:
             response = httpx.post(self.url, json=payload, headers=headers, timeout=self.timeout)
