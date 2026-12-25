@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     LLM_API_KEY: SecretStr
     LLM_MODEL: str
     LLM_TIMEOUT_SECONDS: float = 30.0
+    LLM_TEMPERATURE: float = 0.0 
 
     @property
     def database_url(self) -> URL:
