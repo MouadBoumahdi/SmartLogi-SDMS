@@ -14,6 +14,7 @@ class AppException(Exception):
     """Parent of every error of the application."""
 
     status_code: int = status.HTTP_400_BAD_REQUEST
+    headers: dict[str, str] | None = None  # ← NOUVEAU : extra HTTP headers (none by default)
 
     def __init__(self, message: str) -> None:
         super().__init__(message)
@@ -41,13 +42,30 @@ class ServiceUnavailableException(AppException):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
 
 
+class UnauthorizedException(AppException):  # ← NOUVEAU
+    """The user is not authenticated (no token, invalid or expired token) -> 401."""
+
+    status_code = status.HTTP_401_UNAUTHORIZED
+    headers = {"WWW-Authenticate": "Bearer"}
+
+
+class ForbiddenException(AppException):  # ← NOUVEAU
+    """The user is authenticated but is not allowed to do this -> 403."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+
+
 # ---------------------------------------------------------------------------
 # 2. Global handler (turns an exception into an HTTP response)
 # ---------------------------------------------------------------------------
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
     """Called automatically by FastAPI when an AppException is raised."""
     logger.warning("%s %s -> %s: %s", request.method, request.url.path, exc.status_code, exc.message)
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.message},
+        headers=exc.headers,  # ← NOUVEAU : sends WWW-Authenticate for 401
+    )
 
 
 async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:

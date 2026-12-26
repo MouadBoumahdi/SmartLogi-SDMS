@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_SECONDS: float = 30.0
     LLM_TEMPERATURE: float = 0.0 
 
+
+# --- Authentication (JWT) ---
+    JWT_SECRET_KEY: SecretStr
+    JWT_ALGORITHM: str = "HS256"
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+
+    
     @property
     def database_url(self) -> URL:
         """Build the SQLAlchemy connection URL from the POSTGRES_* values."""
