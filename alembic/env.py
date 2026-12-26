@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.database import Base
 
 # Import every module's models so that their tables are registered in Base.metadata.
+import app.auth.models
 import app.clients.models  # noqa: F401
 import app.colis.models  # noqa: F401
 import app.destinataires.models  # noqa: F401
