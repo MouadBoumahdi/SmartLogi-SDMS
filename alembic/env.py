@@ -7,25 +7,20 @@ from alembic import context
 from app.core.config import get_settings
 from app.core.database import Base
 
-# Import every module's models so that their tables are registered in Base.metadata.
 import app.auth.models
-import app.clients.models  # noqa: F401
-import app.colis.models  # noqa: F401
-import app.destinataires.models  # noqa: F401
-import app.livreurs.models  # noqa: F401
-import app.zones.models  # noqa: F401
+import app.clients.models
+import app.colis.models
+import app.destinataires.models
+import app.livreurs.models
+import app.zones.models
 
-# Alembic Config object (gives access to the values of alembic.ini).
 config = context.config
 
-# Configure Python logging from alembic.ini.
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# The tables Alembic must follow: all the models that inherit from Base.
 target_metadata = Base.metadata
 
-# The database URL comes from .env (through our Settings), never from alembic.ini.
 settings = get_settings()
 
 
