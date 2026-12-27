@@ -12,13 +12,14 @@ from app.auth.service import AuthService
 from app.core.database import get_db
 from app.core.exceptions import ForbiddenException, UnauthorizedException
 from app.core.security import decode_access_token
+from app.livreurs.repository import LivreurRepository
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 
 def get_auth_service(db: Session = Depends(get_db)) -> AuthService:
-    """Build the AuthService with its repository."""
-    return AuthService(UtilisateurRepository(db))
+    """Build the AuthService with its repositories."""
+    return AuthService(UtilisateurRepository(db), LivreurRepository(db))
 
 
 def get_current_user(
@@ -45,3 +46,8 @@ def require_roles(*roles: RoleUtilisateur) -> Callable[..., Utilisateur]:
         return utilisateur
 
     return check_role
+
+
+# Ready-made role checks, used in the routers.
+GESTIONNAIRE_ONLY = require_roles(RoleUtilisateur.GESTIONNAIRE)
+ALL_ROLES = require_roles(*RoleUtilisateur)

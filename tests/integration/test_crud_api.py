@@ -91,10 +91,10 @@ class FakeLLMClient:
         return "Utilisez votre numéro de suivi."
 
 
-def test_chatbot_answers_without_account(client):
+def test_chatbot_answers_without_account(anonymous_client):
     app.dependency_overrides[get_chatbot_service] = lambda: ChatbotService(FakeLLMClient())
 
-    response = client.post("/chatbot", json={"question": "Comment suivre mon colis ?"})
+    response = anonymous_client.post("/chatbot", json={"question": "Comment suivre mon colis ?"})
 
     assert response.status_code == 200
     assert response.json() == {"reponse": "Utilisez votre numéro de suivi."}

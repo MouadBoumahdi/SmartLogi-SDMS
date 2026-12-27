@@ -107,8 +107,8 @@ def test_login_disabled_account_gives_403(client, register, db):
 # --- /auth/me (protected route) ---
 
 
-def test_me_without_token_gives_401_with_bearer_header(client):
-    response = client.get("/auth/me")
+def test_me_without_token_gives_401_with_bearer_header(anonymous_client):
+    response = anonymous_client.get("/auth/me")
 
     assert response.status_code == 401
     assert response.headers["WWW-Authenticate"] == "Bearer"

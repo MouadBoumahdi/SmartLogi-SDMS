@@ -19,6 +19,10 @@ class UtilisateurRepository:
         """Return the account with this email, or None if it does not exist."""
         return self.db.scalar(select(Utilisateur).where(Utilisateur.email == email))
 
+    def get_by_livreur(self, livreur_id: int) -> Utilisateur | None:
+        """Return the account linked to this driver profile, or None."""
+        return self.db.scalar(select(Utilisateur).where(Utilisateur.id_livreur == livreur_id))
+
     def save(self, utilisateur: Utilisateur) -> Utilisateur:
         """Insert or update an account, then reload it (to get its id and defaults)."""
         self.db.add(utilisateur)

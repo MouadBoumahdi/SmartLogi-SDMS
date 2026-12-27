@@ -17,7 +17,7 @@ from sqlalchemy.orm import sessionmaker
 from app.auth.models import RoleUtilisateur, Utilisateur
 from app.core.config import get_settings
 from app.core.database import Base, get_db
-from app.core.security import hash_password
+from app.core.security import create_access_token, hash_password
 from app.main import app
 
 settings = get_settings()
@@ -85,8 +85,8 @@ def db(session_factory):
 
 
 @pytest.fixture
-def client(session_factory):
-    """An HTTP client on the real application, plugged into the test database."""
+def anonymous_client(session_factory):
+    """An HTTP client WITHOUT token, on the real application plugged into the test database."""
 
     def override_get_db():
         session = session_factory()
@@ -99,6 +99,15 @@ def client(session_factory):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(anonymous_client, create_gestionnaire):
+    """An HTTP client logged in as GESTIONNAIRE (full access): used to prepare the data."""
+    gestionnaire = create_gestionnaire("gestionnaire@example.com")
+    token = create_access_token(gestionnaire.id, gestionnaire.role.value)
+    with TestClient(app, headers={"Authorization": f"Bearer {token}"}) as test_client:
+        yield test_client
 
 
 # ---------- helpers: create test data through the API ----------
@@ -236,3 +245,30 @@ def create_gestionnaire(db):
         return utilisateur
 
     return _create
+
+
+@pytest.fixture
+def client_account(register, login):
+    """Register a sender client; return (account, Authorization header)."""
+
+    def _create(**fields) -> tuple[dict, dict]:
+        compte = register(**fields)
+        return compte, login(compte["email"])
+
+    return _create
+
+
+@pytest.fixture
+def livreur_account(client, create_livreur, login):
+    """Create a driver and his account (by the gestionnaire); return (driver, header)."""
+
+    def _create(id_zone: int) -> tuple[dict, dict]:
+        livreur = create_livreur(id_zone=id_zone)
+        email = f"livreur{livreur['id']}@example.com"
+        body = {"id_livreur": livreur["id"], "email": email, "mot_de_passe": MOT_DE_PASSE}
+        response = client.post("/auth/livreurs", json=body)
+        assert response.status_code == 201, response.text
+        return livreur, login(email)
+
+    return _create
+

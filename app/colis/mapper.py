@@ -4,6 +4,7 @@ from app.colis.schemas import (
     ColisResponse,
     ColisUpdate,
     HistoriqueResponse,
+    StatutPublicResponse,
     SuiviResponse,
 )
 
@@ -76,4 +77,17 @@ def to_suivi(colis: Colis) -> SuiviResponse:
         ville_destination=colis.ville_destination,
         date_creation=colis.date_creation,
         historique=[historique_to_response(entry) for entry in colis.historique],
+    )
+
+
+def to_statut_public(colis: Colis) -> StatutPublicResponse:
+    """Colis (database) -> StatutPublicResponse (API): no personal data, no history."""
+    if colis.historique:
+        derniere_mise_a_jour = colis.historique[-1].date_changement
+    else:
+        derniere_mise_a_jour = colis.date_creation
+    return StatutPublicResponse(
+        statut=colis.statut,
+        derniere_mise_a_jour=derniere_mise_a_jour,
+        ville_destination=colis.ville_destination,
     )

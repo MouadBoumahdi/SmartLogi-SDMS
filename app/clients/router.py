@@ -1,13 +1,19 @@
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.auth.dependencies import GESTIONNAIRE_ONLY
 from app.clients.repository import ClientRepository
 from app.clients.schemas import ClientCreate, ClientResponse, ClientUpdate
 from app.clients.service import ClientService
 from app.core.database import get_db
 from app.core.pagination import Page, PaginationParams, pagination_params
 
-router = APIRouter(prefix="/clients", tags=["Clients expéditeurs"])
+# Every route of this router: gestionnaire only.
+router = APIRouter(
+    prefix="/clients",
+    tags=["Clients expéditeurs"],
+    dependencies=[Depends(GESTIONNAIRE_ONLY)],
+)
 
 
 def get_client_service(db: Session = Depends(get_db)) -> ClientService:

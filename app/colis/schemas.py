@@ -77,6 +77,14 @@ class HistoriqueResponse(BaseModel):
     commentaire: str | None
 
 
+class StatutPublicResponse(BaseModel):
+    """Public tracking of a parcel (no account): only these three fields."""
+
+    statut: StatutColis
+    derniere_mise_a_jour: datetime
+    ville_destination: str
+
+
 class SuiviResponse(BaseModel):
     """Tracking information returned from a tracking number."""
 

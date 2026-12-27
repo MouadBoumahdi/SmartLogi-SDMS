@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.auth.dependencies import GESTIONNAIRE_ONLY
 from app.colis.repository import ColisRepository
 from app.core.database import get_db
 from app.core.pagination import Page, PaginationParams, pagination_params
@@ -9,7 +10,10 @@ from app.livreurs.schemas import LivreurCreate, LivreurResponse, LivreurUpdate
 from app.livreurs.service import LivreurService
 from app.zones.repository import ZoneRepository
 
-router = APIRouter(prefix="/livreurs", tags=["Livreurs"])
+# Every route of this router: gestionnaire only.
+router = APIRouter(
+    prefix="/livreurs", tags=["Livreurs"], dependencies=[Depends(GESTIONNAIRE_ONLY)]
+)
 
 
 def get_livreur_service(db: Session = Depends(get_db)) -> LivreurService:

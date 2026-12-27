@@ -1,5 +1,6 @@
 import logging
 
+from app.auth.models import RoleUtilisateur, Utilisateur
 from app.clients.repository import ClientRepository
 from app.colis import mapper
 from app.colis.models import Colis, HistoriqueLivraison, PrioriteColis, StatutColis
@@ -10,10 +11,11 @@ from app.colis.schemas import (
     ColisResponse,
     ColisUpdate,
     HistoriqueResponse,
+    StatutPublicResponse,
     StatutUpdate,
     SuiviResponse,
 )
-from app.core.exceptions import BusinessRuleException, NotFoundException
+from app.core.exceptions import BusinessRuleException, ForbiddenException, NotFoundException
 from app.core.pagination import Page, PaginationParams
 from app.destinataires.repository import DestinataireRepository
 from app.livreurs.models import Livreur
@@ -72,14 +74,43 @@ class ColisService:
             raise NotFoundException("Zone", zone_id)
 
     @staticmethod
+    def ensure_can_access(colis: Colis, utilisateur: Utilisateur) -> None:
+        """Rule (ownership): a client sees only his parcels, a driver only his assigned ones."""
+        if (
+            utilisateur.role == RoleUtilisateur.CLIENT_EXPEDITEUR
+            and colis.id_client_expediteur != utilisateur.id_client_expediteur
+        ):
+            raise ForbiddenException(f"Le colis {colis.id} ne vous appartient pas.")
+        if (
+            utilisateur.role == RoleUtilisateur.LIVREUR
+            and colis.id_livreur != utilisateur.id_livreur
+        ):
+            raise ForbiddenException(f"Le colis {colis.id} ne vous est pas assigné.")
+
+    @staticmethod
+    def ownership_filters(utilisateur: Utilisateur) -> dict[str, int | None]:
+        """Filters that limit a list to the parcels the user is allowed to see."""
+        if utilisateur.role == RoleUtilisateur.CLIENT_EXPEDITEUR:
+            return {"id_client_expediteur": utilisateur.id_client_expediteur}
+        if utilisateur.role == RoleUtilisateur.LIVREUR:
+            return {"id_livreur": utilisateur.id_livreur}
+        return {}
+
+    @staticmethod
     def add_historique(colis: Colis, statut: StatutColis, commentaire: str | None) -> None:
         """Rule: every creation and status change adds an entry to the history."""
         colis.historique.append(HistoriqueLivraison(statut=statut, commentaire=commentaire))
 
     # ---------- CRUD ----------
 
-    def create(self, data: ColisCreate) -> ColisResponse:
+    def create(self, utilisateur: Utilisateur, data: ColisCreate) -> ColisResponse:
         """Create a delivery request (status 'cree') and its first history entry."""
+        # Rule (ownership): a client creates parcels only in his own name.
+        if (
+            utilisateur.role == RoleUtilisateur.CLIENT_EXPEDITEUR
+            and data.id_client_expediteur != utilisateur.id_client_expediteur
+        ):
+            raise ForbiddenException("Vous ne pouvez créer des colis qu'à votre nom.")
         self.ensure_client_exists(data.id_client_expediteur)
         self.ensure_destinataire_exists(data.id_destinataire)
         self.ensure_zone_exists(data.id_zone)
@@ -91,12 +122,15 @@ class ColisService:
         logger.info("Colis %s created", colis.id)
         return mapper.to_response(colis)
 
-    def get(self, colis_id: int) -> ColisResponse:
-        """Return one parcel."""
-        return mapper.to_response(self.get_colis_or_404(colis_id))
+    def get(self, utilisateur: Utilisateur, colis_id: int) -> ColisResponse:
+        """Return one parcel (if the user is allowed to see it)."""
+        colis = self.get_colis_or_404(colis_id)
+        self.ensure_can_access(colis, utilisateur)
+        return mapper.to_response(colis)
 
     def list_page(
         self,
+        utilisateur: Utilisateur,
         params: PaginationParams,
         statut: StatutColis | None = None,
         id_zone: int | None = None,
@@ -106,7 +140,7 @@ class ColisService:
         sort_by: str = "date_creation",
         order: str = "desc",
     ) -> Page[ColisResponse]:
-        """Return one page of parcels (filters, keyword search, sorting)."""
+        """Return one page of the parcels the user may see (filters, search, sorting)."""
         colis, total = self.repository.list_page(
             params.offset,
             params.size,
@@ -117,6 +151,7 @@ class ColisService:
             search=search,
             sort_by=sort_by,
             order=order,
+            **self.ownership_filters(utilisateur),
         )
         return Page.create([mapper.to_response(c) for c in colis], total, params)
 
@@ -165,9 +200,13 @@ class ColisService:
         logger.info("Colis %s assigned to livreur %s", colis.id, livreur.id)
         return mapper.to_response(colis)
 
-    def changer_statut(self, colis_id: int, data: StatutUpdate) -> ColisResponse:
+    def changer_statut(
+        self, utilisateur: Utilisateur, colis_id: int, data: StatutUpdate
+    ) -> ColisResponse:
         """Move a parcel to its next status and record it in the history."""
         colis = self.get_colis_or_404(colis_id)
+        # Rule (ownership): a driver changes only the status of his assigned parcels.
+        self.ensure_can_access(colis, utilisateur)
 
         # Rule: strict order, one step at a time.
         position = ORDRE_STATUTS.index(colis.statut)
@@ -196,9 +235,10 @@ class ColisService:
 
     # ---------- history and tracking ----------
 
-    def historique(self, colis_id: int) -> list[HistoriqueResponse]:
+    def historique(self, utilisateur: Utilisateur, colis_id: int) -> list[HistoriqueResponse]:
         """Return the history of one parcel (oldest first)."""
         colis = self.get_colis_or_404(colis_id)
+        self.ensure_can_access(colis, utilisateur)
         return [mapper.historique_to_response(entry) for entry in colis.historique]
 
     def historique_complet(self, params: PaginationParams) -> Page[HistoriqueResponse]:
@@ -206,14 +246,26 @@ class ColisService:
         entries, total = self.repository.list_historique_page(params.offset, params.size)
         return Page.create([mapper.historique_to_response(e) for e in entries], total, params)
 
-    def suivi(self, numero_suivi: int) -> SuiviResponse:
+    def suivi(self, utilisateur: Utilisateur, numero_suivi: int) -> SuiviResponse:
         """Return a parcel's status and history from its tracking number."""
-        return mapper.to_suivi(self.get_colis_or_404(numero_suivi))
+        colis = self.get_colis_or_404(numero_suivi)
+        self.ensure_can_access(colis, utilisateur)
+        return mapper.to_suivi(colis)
+
+    def statut_public(self, numero_suivi: int) -> StatutPublicResponse:
+        """Public tracking (no account): only the status, last update and destination city."""
+        return mapper.to_statut_public(self.get_colis_or_404(numero_suivi))
 
     def colis_du_livreur(
-        self, livreur_id: int, params: PaginationParams, statut: StatutColis | None = None
+        self,
+        utilisateur: Utilisateur,
+        livreur_id: int,
+        params: PaginationParams,
+        statut: StatutColis | None = None,
     ) -> Page[ColisResponse]:
         """Return the parcels assigned to a driver (highest priority first)."""
+        if utilisateur.role == RoleUtilisateur.LIVREUR and livreur_id != utilisateur.id_livreur:
+            raise ForbiddenException("Vous ne pouvez consulter que vos propres colis.")
         self.get_livreur_or_404(livreur_id)
         colis, total = self.repository.list_page(
             params.offset,
@@ -226,9 +278,18 @@ class ColisService:
         return Page.create([mapper.to_response(c) for c in colis], total, params)
 
     def colis_du_client(
-        self, client_id: int, params: PaginationParams, statut: StatutColis | None = None
+        self,
+        utilisateur: Utilisateur,
+        client_id: int,
+        params: PaginationParams,
+        statut: StatutColis | None = None,
     ) -> Page[ColisResponse]:
         """Return the parcels sent by a client (most recent first)."""
+        if (
+            utilisateur.role == RoleUtilisateur.CLIENT_EXPEDITEUR
+            and client_id != utilisateur.id_client_expediteur
+        ):
+            raise ForbiddenException("Vous ne pouvez consulter que vos propres colis.")
         self.ensure_client_exists(client_id)
         colis, total = self.repository.list_page(
             params.offset,
