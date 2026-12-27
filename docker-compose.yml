@@ -23,6 +23,11 @@ services:
     environment:
       POSTGRES_HOST: db # name of the database service inside the Docker network
       POSTGRES_PORT: 5432
+      # The LLM (vLLM container started separately) listens on port 8001 of the PC:
+      # inside a container, "localhost" is the container itself, so we use the host's name.
+      LLM_API_URL: http://host.docker.internal:8001/v1/chat/completions
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # needed on Linux, automatic on Docker Desktop
     ports:
       - "8000:8000"
     depends_on:
