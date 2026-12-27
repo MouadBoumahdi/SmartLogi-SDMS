@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI
 
+from app.auth.router import router as auth_router
 from app.chatbot.router import router as chatbot_router
 from app.clients.router import router as clients_router
 from app.colis.router import client_colis_router, livreur_colis_router, suivi_router
@@ -33,6 +34,7 @@ app = FastAPI(
 register_exception_handlers(app)
 
 # Modules (each one brings its own routes).
+app.include_router(auth_router)
 app.include_router(zones_router)
 app.include_router(clients_router)
 app.include_router(destinataires_router)
